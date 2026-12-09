@@ -42,6 +42,11 @@ launch-templates:
     init-steps:
       - name: Checkout
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
+      - name: Image store dirs
+        script: |
+          for d in ~/.npm ~/.npm/_cacache ~/.local/share/pnpm ~/.local/share/pnpm/store ~/.cache/yarn ~/.yarn/berry; do
+            if [ -e "$d" ]; then echo "$d: $(du -sh "$d" | cut -f1) $(ls "$d" | head -5 | tr '\n' ' ')"; else echo "$d: absent"; fi
+          done
       - name: Install Node
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node/main.yaml'
       - name: Install Node Modules
