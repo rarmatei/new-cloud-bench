@@ -70,7 +70,53 @@ launch-templates:
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
+  # B: install-node cache: npm (PR #145)
+  b-install-node-cache:
+    resource-class: 'docker_linux_amd64/medium'
+    image: 'ubuntu22.04-node24.14-v1'
+    init-steps:
+      - name: Checkout
+        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
+      - name: Install Node
+        uses: 'nrwl/nx-cloud-workflows/ad8b7fe1eaf95f27a58397c70ea4a49943f4e9a3/workflow-steps/install-node/main.yaml'
+        inputs:
+          cache: npm
+      - name: Install Node Modules
+        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
+
+  # F: cache step on ~/.npm plus install-node cache: npm (PR #145) — install-node should leave it to the cache step
+  f-both:
+    resource-class: 'docker_linux_amd64/medium'
+    image: 'ubuntu22.04-node24.14-v1'
+    init-steps:
+      - name: Checkout
+        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
+      - name: Restore npm cache
+        uses: 'nrwl/nx-cloud-workflows/ad8b7fe1eaf95f27a58397c70ea4a49943f4e9a3/workflow-steps/cache/main.yaml'
+        inputs:
+          key: '"npm-f" | package-lock.json'
+          paths: '~/.npm'
+          base-branch: 'main'
+      - name: Install Node
+        uses: 'nrwl/nx-cloud-workflows/ad8b7fe1eaf95f27a58397c70ea4a49943f4e9a3/workflow-steps/install-node/main.yaml'
+        inputs:
+          cache: npm
+      - name: Install Node Modules
+        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
+
 jobs:
+  b-install-node-cache:
+    runs-on: b-install-node-cache
+    workers: false
+    steps:
+      - name: Sizes
+        run: du -sh node_modules ~/.npm 2>/dev/null || true
+  f-both:
+    runs-on: f-both
+    workers: false
+    steps:
+      - name: Sizes
+        run: du -sh node_modules ~/.npm 2>/dev/null || true
   a-builtin:
     runs-on: a-builtin
     workers: false
