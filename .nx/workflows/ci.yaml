@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://snapshot.nx.app/nx-cloud/static/schemas/workflow.schema.json
-name: Dependency cache demo (npm)
+name: Dependency cache demo (pnpm)
 
 on:
   pull-requests:
@@ -7,11 +7,11 @@ on:
     branches: ['main']
   pushes:
     event: PUSH
-    branches: ['main']
+    branches: ['pnpm']
 
 launch-templates:
-  # 1: no dependency cache, npm ci downloads everything from the registry
-  npm-no-cache:
+  # 1: no dependency cache, pnpm install downloads everything from the registry
+  pnpm-no-cache:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
@@ -22,18 +22,18 @@ launch-templates:
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
-  # 2: ~/.npm cached by hand with the cache step
-  npm-cache-step:
+  # 2: the pnpm store cached by hand with the cache step
+  pnpm-cache-step:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
       - name: Checkout
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
-      - name: Restore npm cache
+      - name: Restore pnpm store
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/cache/main.yaml'
         inputs:
-          key: '"npm" | package-lock.json'
-          paths: '~/.npm'
+          key: '"pnpm-store" | pnpm-lock.yaml'
+          paths: '~/.local/share/pnpm/store'
           base-branch: 'main'
       - name: Install Node
         uses: 'nrwl/nx-cloud-workflows/main/workflow-steps/install-node/main.yaml'
@@ -41,7 +41,7 @@ launch-templates:
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
   # 3: the new cache input of the install-node step
-  npm-setup-node-cache:
+  pnpm-setup-node-cache:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
@@ -50,11 +50,11 @@ launch-templates:
       - name: Install Node
         uses: 'nrwl/nx-cloud-workflows/main/workflow-steps/install-node/main.yaml'
         inputs:
-          cache: npm
+          cache: pnpm
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
-  # 4: 1 GB node_modules through the cache step (what the built-in templates do today)
+  # 4: node_modules through the cache step (what the built-in templates do today)
   node-modules-cache-step:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
@@ -73,27 +73,27 @@ launch-templates:
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
 jobs:
-  npm-no-cache:
-    runs-on: npm-no-cache
+  pnpm-no-cache:
+    runs-on: pnpm-no-cache
     workers: false
     steps:
       - name: Sizes
-        run: du -sh node_modules ~/.npm 2>/dev/null || true
-  npm-cache-step:
-    runs-on: npm-cache-step
+        run: pnpm -v; du -sh node_modules "$(pnpm store path)" 2>/dev/null || true
+  pnpm-cache-step:
+    runs-on: pnpm-cache-step
     workers: false
     steps:
       - name: Sizes
-        run: du -sh node_modules ~/.npm 2>/dev/null || true
-  npm-setup-node-cache:
-    runs-on: npm-setup-node-cache
+        run: pnpm -v; du -sh node_modules "$(pnpm store path)" 2>/dev/null || true
+  pnpm-setup-node-cache:
+    runs-on: pnpm-setup-node-cache
     workers: false
     steps:
       - name: Sizes
-        run: du -sh node_modules ~/.npm 2>/dev/null || true
+        run: pnpm -v; du -sh node_modules "$(pnpm store path)" 2>/dev/null || true
   node-modules-cache-step:
     runs-on: node-modules-cache-step
     workers: false
     steps:
       - name: Sizes
-        run: du -sh node_modules ~/.npm 2>/dev/null || true
+        run: pnpm -v; du -sh node_modules "$(pnpm store path)" 2>/dev/null || true
