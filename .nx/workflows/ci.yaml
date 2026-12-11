@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://snapshot.nx.app/nx-cloud/static/schemas/workflow.schema.json
-name: Dependency cache benchmark
+name: Dependency cache demo (npm)
 
 on:
   pull-requests:
@@ -10,50 +10,20 @@ on:
     branches: ['main']
 
 launch-templates:
-  # A: today's built-in linux-medium-js init steps
-  a-builtin:
+  # 1: no dependency cache, npm ci downloads everything from the registry
+  npm-no-cache:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
       - name: Checkout
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
-      - name: Restore Node Modules Cache
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/cache/main.yaml'
-        inputs:
-          key: 'package-lock.json|yarn.lock|pnpm-lock.yaml|patches/**|.yarn/patches/**'
-          paths: 'node_modules'
-          base-branch: 'main'
-      - name: Restore Browser Binary Cache
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/cache/main.yaml'
-        inputs:
-          key: 'package-lock.json|yarn.lock|pnpm-lock.yaml|"browsers"'
-          paths: |
-            '../.cache/Cypress'
-          base-branch: 'main'
       - name: Install Node
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node/main.yaml'
+        uses: 'nrwl/nx-cloud-workflows/main/workflow-steps/install-node/main.yaml'
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
-  # D: no dependency cache at all
-  d-nocache:
-    resource-class: 'docker_linux_amd64/medium'
-    image: 'ubuntu22.04-node24.14-v1'
-    init-steps:
-      - name: Checkout
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
-      - name: Image store dirs
-        script: |
-          for d in ~/.npm ~/.npm/_cacache ~/.local/share/pnpm ~/.local/share/pnpm/store ~/.cache/yarn ~/.yarn/berry; do
-            if [ -e "$d" ]; then echo "$d: $(du -sh "$d" | cut -f1) $(ls "$d" | head -5 | tr '\n' ' ')"; else echo "$d: absent"; fi
-          done
-      - name: Install Node
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node/main.yaml'
-      - name: Install Node Modules
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
-
-  # E: manual ~/.npm cache via the cache step
-  e-manual-npm:
+  # 2: ~/.npm cached by hand with the cache step
+  npm-cache-step:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
@@ -66,71 +36,63 @@ launch-templates:
           paths: '~/.npm'
           base-branch: 'main'
       - name: Install Node
-        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node/main.yaml'
+        uses: 'nrwl/nx-cloud-workflows/main/workflow-steps/install-node/main.yaml'
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
-  # B: install-node cache: npm (PR #145)
-  b-install-node-cache:
+  # 3: the new cache input of the install-node step
+  npm-setup-node-cache:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
       - name: Checkout
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
       - name: Install Node
-        uses: 'nrwl/nx-cloud-workflows/ad8b7fe1eaf95f27a58397c70ea4a49943f4e9a3/workflow-steps/install-node/main.yaml'
+        uses: 'nrwl/nx-cloud-workflows/main/workflow-steps/install-node/main.yaml'
         inputs:
           cache: npm
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
-  # F: cache step on ~/.npm plus install-node cache: npm (PR #145) — install-node should leave it to the cache step
-  f-both:
+  # 4: 1 GB node_modules through the cache step (what the built-in templates do today)
+  node-modules-cache-step:
     resource-class: 'docker_linux_amd64/medium'
     image: 'ubuntu22.04-node24.14-v1'
     init-steps:
       - name: Checkout
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/checkout/main.yaml'
-      - name: Restore npm cache
-        uses: 'nrwl/nx-cloud-workflows/ad8b7fe1eaf95f27a58397c70ea4a49943f4e9a3/workflow-steps/cache/main.yaml'
+      - name: Restore Node Modules Cache
+        uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/cache/main.yaml'
         inputs:
-          key: '"npm-f" | package-lock.json'
-          paths: '~/.npm'
+          key: 'package-lock.json|yarn.lock|pnpm-lock.yaml|patches/**|.yarn/patches/**'
+          paths: 'node_modules'
           base-branch: 'main'
       - name: Install Node
-        uses: 'nrwl/nx-cloud-workflows/ad8b7fe1eaf95f27a58397c70ea4a49943f4e9a3/workflow-steps/install-node/main.yaml'
-        inputs:
-          cache: npm
+        uses: 'nrwl/nx-cloud-workflows/main/workflow-steps/install-node/main.yaml'
       - name: Install Node Modules
         uses: 'nrwl/nx-cloud-workflows/v6/workflow-steps/install-node-modules/main.yaml'
 
 jobs:
-  b-install-node-cache:
-    runs-on: b-install-node-cache
+  npm-no-cache:
+    runs-on: npm-no-cache
     workers: false
     steps:
       - name: Sizes
         run: du -sh node_modules ~/.npm 2>/dev/null || true
-  f-both:
-    runs-on: f-both
+  npm-cache-step:
+    runs-on: npm-cache-step
     workers: false
     steps:
       - name: Sizes
         run: du -sh node_modules ~/.npm 2>/dev/null || true
-  a-builtin:
-    runs-on: a-builtin
+  npm-setup-node-cache:
+    runs-on: npm-setup-node-cache
     workers: false
     steps:
       - name: Sizes
         run: du -sh node_modules ~/.npm 2>/dev/null || true
-  d-nocache:
-    runs-on: d-nocache
-    workers: false
-    steps:
-      - name: Sizes
-        run: du -sh node_modules ~/.npm 2>/dev/null || true
-  e-manual-npm:
-    runs-on: e-manual-npm
+  node-modules-cache-step:
+    runs-on: node-modules-cache-step
     workers: false
     steps:
       - name: Sizes
